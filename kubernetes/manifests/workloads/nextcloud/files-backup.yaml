@@ -1,0 +1,83 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nextcloud-files-backup
+  namespace: nextcloud
+spec:
+  schedule: "30 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 33
+            runAsGroup: 33
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: restic
+              image: docker.io/restic/restic:0.20.0
+              command: ["/bin/sh", "-euc"]
+              args:
+                - |
+                  restic unlock
+                  restic backup --host nextcloud \
+                    --exclude '/nextcloud/data/appdata_*/preview' \
+                    /nextcloud/data /nextcloud/config /nextcloud/custom_apps /nextcloud/themes
+                  prune=""
+                  if [ "$(date +%u)" = 7 ]; then prune="--prune"; fi
+                  restic forget --host nextcloud --keep-daily 30 $prune
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: s3:https://s3.eu-central-003.backblazeb2.com/corentin-homelab-backups/nextcloud-files
+                - name: AWS_DEFAULT_REGION
+                  value: eu-central-003
+                - name: RESTIC_CACHE_DIR
+                  value: /cache
+                - name: TMPDIR
+                  value: /cache
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: restic-secrets
+                      key: RESTIC_PASSWORD
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: b2-credentials
+                      key: ACCESS_KEY_ID
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: b2-credentials
+                      key: ACCESS_SECRET_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: nextcloud
+                  mountPath: /nextcloud
+                  readOnly: true
+                - name: cache
+                  mountPath: /cache
+          volumes:
+            - name: nextcloud
+              persistentVolumeClaim:
+                claimName: nextcloud-nextcloud
+            - name: cache
+              emptyDir: {}
