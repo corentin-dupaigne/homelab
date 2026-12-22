@@ -34,6 +34,29 @@ spec:
             # to this Service — so leave the reverse-proxy protocol at http.
             strategy:
               type: Recreate
+            # NC_<key> overrides config.php, which still names the bundled
+            # database.
+            extraEnv:
+              - name: NC_dbhost
+                valueFrom:
+                  secretKeyRef:
+                    name: nextcloud-db-app
+                    key: host
+              - name: NC_dbname
+                valueFrom:
+                  secretKeyRef:
+                    name: nextcloud-db-app
+                    key: dbname
+              - name: NC_dbuser
+                valueFrom:
+                  secretKeyRef:
+                    name: nextcloud-db-app
+                    key: username
+              - name: NC_dbpassword
+                valueFrom:
+                  secretKeyRef:
+                    name: nextcloud-db-app
+                    key: password
 
           service:
             type: ClusterIP
