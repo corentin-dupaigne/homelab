@@ -16,7 +16,6 @@ spec:
       path: pomopensource
       helm:
         values: |
-          replicaCount: 0
           gateway:
             name: default-gateway
             namespace: kube-system
@@ -27,11 +26,11 @@ spec:
           discord:
             clientId: "1557798944061399090"
             existingSecret: pomopensource-secrets
+          database:
+            connection: pgsql
           postgres:
             host: pomopensource-db-rw
             existingSecret: pomopensource-db-app
-          copyFromMysql:
-            enabled: true
           mysql:
             auth:
               existingSecret: pomopensource-secrets
