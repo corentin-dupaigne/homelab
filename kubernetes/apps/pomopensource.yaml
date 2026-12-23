@@ -16,6 +16,7 @@ spec:
       path: pomopensource
       helm:
         values: |
+          replicaCount: 0
           gateway:
             name: default-gateway
             namespace: kube-system
