@@ -53,6 +53,7 @@ spec:
             - |
               psql --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction <<SQL
               REVOKE ALL ON ALL TABLES IN SCHEMA public FROM grafana;
+              GRANT CONNECT ON DATABASE pomopensource TO grafana;
               GRANT SELECT (id, created_at, discord_id, leaderboard_seen_at) ON users TO grafana;
               GRANT SELECT (id, user_id, project_id, started_at, ended_at, minute_focused, guild_id) ON focused_sessions TO grafana;
               GRANT SELECT (id, status, ends_at_ms, durations) ON activity_rooms TO grafana;
