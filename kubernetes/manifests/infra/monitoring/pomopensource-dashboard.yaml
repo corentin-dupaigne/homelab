@@ -1,5 +1,5 @@
 # Accounts, retention, focus time, Discord calls and servers, and interface use of
-# pomopensource, read from its MySQL database through the read-only grafana
+# pomopensource, read from its Postgres database through the read-only grafana
 # account (see the
 # grafana-datasource-pomopensource datasource, and the Job that creates the
 # account in kubernetes/manifests/workloads/pomopensource).
@@ -37,21 +37,21 @@ data:
           {
             "name": "Releases",
             "datasource": {
-              "type": "mysql",
-              "uid": "pomopensource-mysql"
+              "type": "grafana-postgresql-datasource",
+              "uid": "pomopensource-postgres"
             },
             "enable": true,
             "iconColor": "purple",
             "target": {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT UNIX_TIMESTAMP(at) * 1000 AS time, text FROM ( SELECT TIMESTAMP('2026-10-17 15:40:00') AS at, 'v1.13.0: a session saves its time while it runs. Before, only once a pomodoro ended: earlier focus time is undercounted.' AS text UNION ALL SELECT TIMESTAMP('2026-10-17 20:12:39'), 'v1.15.0: participants per call counted from here.') AS releases WHERE at BETWEEN FROM_UNIXTIME($__unixEpochFrom()) AND FROM_UNIXTIME($__unixEpochTo())"
+              "rawSql": "SELECT EXTRACT(EPOCH FROM at) * 1000 AS time, text FROM ( SELECT TIMESTAMP '2026-10-17 15:40:00' AS at, 'v1.13.0: a session saves its time while it runs. Before, only once a pomodoro ended: earlier focus time is undercounted.' AS text UNION ALL SELECT TIMESTAMP '2026-10-17 20:12:39', 'v1.15.0: participants per call counted from here.') AS releases WHERE $__timeFilter(at)"
             }
           }
         ]
@@ -75,8 +75,8 @@ data:
           "title": "Accounts",
           "id": 2,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -88,8 +88,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -134,8 +134,8 @@ data:
           "title": "New accounts",
           "id": 3,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -147,8 +147,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -194,8 +194,8 @@ data:
           "title": "Active today",
           "id": 4,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -207,13 +207,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT COUNT(DISTINCT user_id) AS users FROM focused_sessions WHERE started_at >= UTC_DATE() AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE"
+              "rawSql": "SELECT COUNT(DISTINCT user_id) AS users FROM focused_sessions WHERE started_at >= (now() AT TIME ZONE 'UTC')::date AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes'"
             }
           ],
           "fieldConfig": {
@@ -254,8 +254,8 @@ data:
           "title": "Active, last 7 days",
           "id": 5,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -267,13 +267,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT COUNT(DISTINCT user_id) AS users FROM focused_sessions WHERE started_at >= UTC_TIMESTAMP() - INTERVAL 7 DAY AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE"
+              "rawSql": "SELECT COUNT(DISTINCT user_id) AS users FROM focused_sessions WHERE started_at >= (now() AT TIME ZONE 'UTC') - INTERVAL '7 days' AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes'"
             }
           ],
           "fieldConfig": {
@@ -313,8 +313,8 @@ data:
           "title": "Active, last 30 days",
           "id": 6,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -326,13 +326,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT COUNT(DISTINCT user_id) AS users FROM focused_sessions WHERE started_at >= UTC_TIMESTAMP() - INTERVAL 30 DAY AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE"
+              "rawSql": "SELECT COUNT(DISTINCT user_id) AS users FROM focused_sessions WHERE started_at >= (now() AT TIME ZONE 'UTC') - INTERVAL '30 days' AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes'"
             }
           ],
           "fieldConfig": {
@@ -372,8 +372,8 @@ data:
           "title": "Signed in with Discord",
           "id": 7,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -385,13 +385,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * COUNT(discord_id) / COUNT(id) AS share FROM users"
+              "rawSql": "SELECT 100.0 * COUNT(discord_id) / COUNT(id) AS share FROM users"
             }
           ],
           "fieldConfig": {
@@ -433,8 +433,8 @@ data:
           "title": "Active users per day",
           "id": 8,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -446,13 +446,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
               "rawQuery": true,
-              "rawSql": "SELECT $__timeGroupAlias(f.started_at, 1d), CASE WHEN DATE(u.created_at) = DATE(f.started_at) THEN 'new' ELSE 'returning' END AS metric, COUNT(DISTINCT f.user_id) AS users FROM focused_sessions f JOIN users u ON u.id = f.user_id WHERE $__timeFilter(f.started_at) AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE GROUP BY 1, 2 ORDER BY 1"
+              "rawSql": "SELECT $__timeGroupAlias(f.started_at, 1d), CASE WHEN DATE(u.created_at) = DATE(f.started_at) THEN 'new' ELSE 'returning' END AS metric, COUNT(DISTINCT f.user_id) AS users FROM focused_sessions f JOIN users u ON u.id = f.user_id WHERE $__timeFilter(f.started_at) AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' GROUP BY 1, 2 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -493,8 +493,8 @@ data:
           "title": "New accounts per day",
           "id": 9,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -506,8 +506,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
@@ -561,8 +561,8 @@ data:
           "title": "Focused on signup day",
           "id": 11,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -574,13 +574,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(CASE WHEN signup <= UTC_DATE() - INTERVAL 1 DAY THEN COALESCE(focused, 0) END) / NULLIF(SUM(signup <= UTC_DATE() - INTERVAL 1 DAY), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(DATEDIFF(f.started_at, u.created_at) = 0 AND f.minute_focused > 0) AS focused, MAX(DATEDIFF(f.started_at, u.created_at) = 1) AS day1, MAX(DATEDIFF(f.started_at, u.created_at) >= 3) AS day3, MAX(DATEDIFF(f.started_at, u.created_at) >= 7) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
+              "rawSql": "SELECT 100.0 * SUM(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 1 THEN COALESCE(focused, 0) END) / NULLIF(COUNT(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 1 THEN 1 END), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(CASE WHEN f.started_at::date - u.created_at::date = 0 AND f.minute_focused > 0 THEN 1 ELSE 0 END) AS focused, MAX(CASE WHEN f.started_at::date - u.created_at::date = 1 THEN 1 ELSE 0 END) AS day1, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 3 THEN 1 ELSE 0 END) AS day3, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 7 THEN 1 ELSE 0 END) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
             }
           ],
           "fieldConfig": {
@@ -622,8 +622,8 @@ data:
           "title": "Back the next day",
           "id": 12,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -635,13 +635,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(CASE WHEN signup <= UTC_DATE() - INTERVAL 2 DAY THEN COALESCE(day1, 0) END) / NULLIF(SUM(signup <= UTC_DATE() - INTERVAL 2 DAY), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(DATEDIFF(f.started_at, u.created_at) = 0 AND f.minute_focused > 0) AS focused, MAX(DATEDIFF(f.started_at, u.created_at) = 1) AS day1, MAX(DATEDIFF(f.started_at, u.created_at) >= 3) AS day3, MAX(DATEDIFF(f.started_at, u.created_at) >= 7) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
+              "rawSql": "SELECT 100.0 * SUM(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 2 THEN COALESCE(day1, 0) END) / NULLIF(COUNT(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 2 THEN 1 END), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(CASE WHEN f.started_at::date - u.created_at::date = 0 AND f.minute_focused > 0 THEN 1 ELSE 0 END) AS focused, MAX(CASE WHEN f.started_at::date - u.created_at::date = 1 THEN 1 ELSE 0 END) AS day1, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 3 THEN 1 ELSE 0 END) AS day3, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 7 THEN 1 ELSE 0 END) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
             }
           ],
           "fieldConfig": {
@@ -683,8 +683,8 @@ data:
           "title": "Back after 3+ days",
           "id": 13,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -696,13 +696,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(CASE WHEN signup <= UTC_DATE() - INTERVAL 4 DAY THEN COALESCE(day3, 0) END) / NULLIF(SUM(signup <= UTC_DATE() - INTERVAL 4 DAY), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(DATEDIFF(f.started_at, u.created_at) = 0 AND f.minute_focused > 0) AS focused, MAX(DATEDIFF(f.started_at, u.created_at) = 1) AS day1, MAX(DATEDIFF(f.started_at, u.created_at) >= 3) AS day3, MAX(DATEDIFF(f.started_at, u.created_at) >= 7) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
+              "rawSql": "SELECT 100.0 * SUM(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 4 THEN COALESCE(day3, 0) END) / NULLIF(COUNT(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 4 THEN 1 END), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(CASE WHEN f.started_at::date - u.created_at::date = 0 AND f.minute_focused > 0 THEN 1 ELSE 0 END) AS focused, MAX(CASE WHEN f.started_at::date - u.created_at::date = 1 THEN 1 ELSE 0 END) AS day1, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 3 THEN 1 ELSE 0 END) AS day3, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 7 THEN 1 ELSE 0 END) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
             }
           ],
           "fieldConfig": {
@@ -744,8 +744,8 @@ data:
           "title": "Back after 7+ days",
           "id": 14,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -757,13 +757,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(CASE WHEN signup <= UTC_DATE() - INTERVAL 8 DAY THEN COALESCE(day7, 0) END) / NULLIF(SUM(signup <= UTC_DATE() - INTERVAL 8 DAY), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(DATEDIFF(f.started_at, u.created_at) = 0 AND f.minute_focused > 0) AS focused, MAX(DATEDIFF(f.started_at, u.created_at) = 1) AS day1, MAX(DATEDIFF(f.started_at, u.created_at) >= 3) AS day3, MAX(DATEDIFF(f.started_at, u.created_at) >= 7) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
+              "rawSql": "SELECT 100.0 * SUM(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 8 THEN COALESCE(day7, 0) END) / NULLIF(COUNT(CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 8 THEN 1 END), 0) AS share FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(CASE WHEN f.started_at::date - u.created_at::date = 0 AND f.minute_focused > 0 THEN 1 ELSE 0 END) AS focused, MAX(CASE WHEN f.started_at::date - u.created_at::date = 1 THEN 1 ELSE 0 END) AS day1, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 3 THEN 1 ELSE 0 END) AS day3, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 7 THEN 1 ELSE 0 END) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts"
             }
           ],
           "fieldConfig": {
@@ -805,8 +805,8 @@ data:
           "title": "Accounts by signup day",
           "id": 15,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "Each day's new accounts (UTC), and the share that focused that day and came back. Empty until that day is over.",
           "gridPos": {
@@ -819,13 +819,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT signup AS \"signup day\", COUNT(id) AS accounts, CASE WHEN signup <= UTC_DATE() - INTERVAL 1 DAY THEN 100 * AVG(COALESCE(focused, 0)) END AS \"focused that day\", CASE WHEN signup <= UTC_DATE() - INTERVAL 2 DAY THEN 100 * AVG(COALESCE(day1, 0)) END AS \"next day\", CASE WHEN signup <= UTC_DATE() - INTERVAL 4 DAY THEN 100 * AVG(COALESCE(day3, 0)) END AS \"3+ days\", CASE WHEN signup <= UTC_DATE() - INTERVAL 8 DAY THEN 100 * AVG(COALESCE(day7, 0)) END AS \"7+ days\" FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(DATEDIFF(f.started_at, u.created_at) = 0 AND f.minute_focused > 0) AS focused, MAX(DATEDIFF(f.started_at, u.created_at) = 1) AS day1, MAX(DATEDIFF(f.started_at, u.created_at) >= 3) AS day3, MAX(DATEDIFF(f.started_at, u.created_at) >= 7) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts GROUP BY signup ORDER BY signup DESC"
+              "rawSql": "SELECT signup AS \"signup day\", COUNT(id) AS accounts, CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 1 THEN 100.0 * AVG(COALESCE(focused, 0)) END AS \"focused that day\", CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 2 THEN 100.0 * AVG(COALESCE(day1, 0)) END AS \"next day\", CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 4 THEN 100.0 * AVG(COALESCE(day3, 0)) END AS \"3+ days\", CASE WHEN signup <= (now() AT TIME ZONE 'UTC')::date - 8 THEN 100.0 * AVG(COALESCE(day7, 0)) END AS \"7+ days\" FROM (SELECT u.id, DATE(u.created_at) AS signup, MAX(CASE WHEN f.started_at::date - u.created_at::date = 0 AND f.minute_focused > 0 THEN 1 ELSE 0 END) AS focused, MAX(CASE WHEN f.started_at::date - u.created_at::date = 1 THEN 1 ELSE 0 END) AS day1, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 3 THEN 1 ELSE 0 END) AS day3, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 7 THEN 1 ELSE 0 END) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS cohorts GROUP BY signup ORDER BY signup DESC"
             }
           ],
           "fieldConfig": {
@@ -919,8 +919,8 @@ data:
           "title": "Focused on signup day, per day",
           "id": 16,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 10,
@@ -932,13 +932,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
               "rawQuery": true,
-              "rawSql": "SELECT $__timeGroupAlias(u.created_at, 1d), 100 * AVG(COALESCE(c.focused, 0)) AS \"focused on signup day\" FROM users u JOIN (SELECT u.id, DATE(u.created_at) AS signup, MAX(DATEDIFF(f.started_at, u.created_at) = 0 AND f.minute_focused > 0) AS focused, MAX(DATEDIFF(f.started_at, u.created_at) = 1) AS day1, MAX(DATEDIFF(f.started_at, u.created_at) >= 3) AS day3, MAX(DATEDIFF(f.started_at, u.created_at) >= 7) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS c ON c.id = u.id WHERE c.signup <= UTC_DATE() - INTERVAL 1 DAY GROUP BY 1 ORDER BY 1"
+              "rawSql": "SELECT $__timeGroupAlias(u.created_at, 1d), 100.0 * AVG(COALESCE(c.focused, 0)) AS \"focused on signup day\" FROM users u JOIN (SELECT u.id, DATE(u.created_at) AS signup, MAX(CASE WHEN f.started_at::date - u.created_at::date = 0 AND f.minute_focused > 0 THEN 1 ELSE 0 END) AS focused, MAX(CASE WHEN f.started_at::date - u.created_at::date = 1 THEN 1 ELSE 0 END) AS day1, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 3 THEN 1 ELSE 0 END) AS day3, MAX(CASE WHEN f.started_at::date - u.created_at::date >= 7 THEN 1 ELSE 0 END) AS day7 FROM users u LEFT JOIN focused_sessions f ON f.user_id = u.id AND f.started_at >= '2026-10-08' AND f.started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' WHERE $__timeFilter(u.created_at) AND u.created_at >= '2026-10-08' GROUP BY u.id, signup) AS c ON c.id = u.id WHERE c.signup <= (now() AT TIME ZONE 'UTC')::date - 1 GROUP BY 1 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -988,8 +988,8 @@ data:
           "title": "Focus time",
           "id": 18,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1001,13 +1001,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT SUM(minute_focused) / 60 AS hours FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE"
+              "rawSql": "SELECT SUM(minute_focused) / 60.0 AS hours FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes'"
             }
           ],
           "fieldConfig": {
@@ -1049,8 +1049,8 @@ data:
           "title": "Sessions",
           "id": 19,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1062,13 +1062,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT COUNT(id) AS sessions FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE"
+              "rawSql": "SELECT COUNT(id) AS sessions FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes'"
             }
           ],
           "fieldConfig": {
@@ -1108,8 +1108,8 @@ data:
           "title": "Average session",
           "id": 20,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1121,13 +1121,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT AVG(minute_focused) AS minutes FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE AND minute_focused > 0"
+              "rawSql": "SELECT AVG(minute_focused) AS minutes FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' AND minute_focused > 0"
             }
           ],
           "fieldConfig": {
@@ -1169,8 +1169,8 @@ data:
           "title": "Focus time on a project",
           "id": 21,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1182,13 +1182,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(CASE WHEN project_id IS NULL THEN 0 ELSE minute_focused END) / NULLIF(SUM(minute_focused), 0) AS share FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE"
+              "rawSql": "SELECT 100.0 * SUM(CASE WHEN project_id IS NULL THEN 0 ELSE minute_focused END) / NULLIF(SUM(minute_focused), 0) AS share FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes'"
             }
           ],
           "fieldConfig": {
@@ -1230,8 +1230,8 @@ data:
           "title": "Focus hours per day",
           "id": 22,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -1243,13 +1243,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
               "rawQuery": true,
-              "rawSql": "SELECT $__timeGroupAlias(started_at, 1d), SUM(minute_focused) / 60 AS hours FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE GROUP BY 1 ORDER BY 1"
+              "rawSql": "SELECT $__timeGroupAlias(started_at, 1d), SUM(minute_focused) / 60.0 AS hours FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' GROUP BY 1 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -1285,8 +1285,8 @@ data:
           "title": "Focus by hour of day (UTC)",
           "id": 23,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -1298,13 +1298,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT LPAD(HOUR(started_at), 2, '0') AS hour, SUM(minute_focused) / 60 AS hours FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE GROUP BY 1 ORDER BY 1"
+              "rawSql": "SELECT TO_CHAR(started_at, 'HH24') AS hour, SUM(minute_focused) / 60.0 AS hours FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' GROUP BY 1 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -1367,8 +1367,8 @@ data:
           "title": "Sessions with no time saved",
           "id": 25,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -1380,13 +1380,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(ended_at IS NULL AND minute_focused = 0) / NULLIF(COUNT(id), 0) AS share FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE AND started_at < UTC_TIMESTAMP() - INTERVAL 2 HOUR"
+              "rawSql": "SELECT 100.0 * COUNT(CASE WHEN ended_at IS NULL AND minute_focused = 0 THEN 1 END) / NULLIF(COUNT(id), 0) AS share FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' AND started_at < (now() AT TIME ZONE 'UTC') - INTERVAL '2 hours'"
             }
           ],
           "fieldConfig": {
@@ -1436,8 +1436,8 @@ data:
           "title": "Sessions with no time saved, per day",
           "id": 26,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -1449,13 +1449,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
               "rawQuery": true,
-              "rawSql": "SELECT $__timeGroupAlias(started_at, 1d), 100 * SUM(ended_at IS NULL AND minute_focused = 0) / COUNT(id) AS \"no time saved\" FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= UTC_TIMESTAMP() + INTERVAL 5 MINUTE AND started_at < UTC_TIMESTAMP() - INTERVAL 2 HOUR GROUP BY 1 ORDER BY 1"
+              "rawSql": "SELECT $__timeGroupAlias(started_at, 1d), 100.0 * COUNT(CASE WHEN ended_at IS NULL AND minute_focused = 0 THEN 1 END) / COUNT(id) AS \"no time saved\" FROM focused_sessions WHERE $__timeFilter(started_at) AND started_at >= '2026-10-08' AND started_at <= (now() AT TIME ZONE 'UTC') + INTERVAL '5 minutes' AND started_at < (now() AT TIME ZONE 'UTC') - INTERVAL '2 hours' GROUP BY 1 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -1524,8 +1524,8 @@ data:
           "title": "Call timers running now",
           "id": 28,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1537,13 +1537,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT COUNT(id) AS calls FROM activity_rooms WHERE status = 'running' AND ends_at_ms > UNIX_TIMESTAMP(NOW(3)) * 1000"
+              "rawSql": "SELECT COUNT(id) AS calls FROM activity_rooms WHERE status = 'running' AND ends_at_ms > EXTRACT(EPOCH FROM now()) * 1000"
             }
           ],
           "fieldConfig": {
@@ -1583,8 +1583,8 @@ data:
           "title": "Calls",
           "id": 29,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1596,8 +1596,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -1643,8 +1643,8 @@ data:
           "title": "Servers",
           "id": 30,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1656,8 +1656,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -1703,8 +1703,8 @@ data:
           "title": "New servers",
           "id": 31,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1716,8 +1716,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -1763,8 +1763,8 @@ data:
           "title": "Voice channels",
           "id": 32,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1776,8 +1776,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -1823,8 +1823,8 @@ data:
           "title": "Calls in a server",
           "id": 33,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -1836,13 +1836,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(kind = 'server') / NULLIF(COUNT(id), 0) AS share FROM activity_launches WHERE $__timeFilter(created_at)"
+              "rawSql": "SELECT 100.0 * COUNT(CASE WHEN kind = 'server' THEN 1 END) / NULLIF(COUNT(id), 0) AS share FROM activity_launches WHERE $__timeFilter(created_at)"
             }
           ],
           "fieldConfig": {
@@ -1884,8 +1884,8 @@ data:
           "title": "Servers with a call per day",
           "id": 34,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -1897,8 +1897,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
@@ -1939,8 +1939,8 @@ data:
           "title": "Calls per day",
           "id": 35,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -1952,8 +1952,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
@@ -1999,8 +1999,8 @@ data:
           "title": "Calls with others",
           "id": 36,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -2012,13 +2012,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT 100 * SUM(participants >= 2) / NULLIF(COUNT(participants), 0) AS share FROM activity_launches WHERE $__timeFilter(created_at)"
+              "rawSql": "SELECT 100.0 * COUNT(CASE WHEN participants >= 2 THEN 1 END) / NULLIF(COUNT(participants), 0) AS share FROM activity_launches WHERE $__timeFilter(created_at)"
             }
           ],
           "fieldConfig": {
@@ -2060,8 +2060,8 @@ data:
           "title": "Average participants",
           "id": 37,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -2073,8 +2073,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2121,8 +2121,8 @@ data:
           "title": "Servers active 3+ days",
           "id": 38,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -2134,8 +2134,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2181,8 +2181,8 @@ data:
           "title": "Participants per call",
           "id": 39,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "Calls by the number of accounts that used the timer. Counted since v1.15.0.",
           "gridPos": {
@@ -2195,8 +2195,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2235,8 +2235,8 @@ data:
           "title": "Servers by number of calls",
           "id": 40,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "Servers by how many calls they had in the selected time range: one call and gone, or kept using it.",
           "gridPos": {
@@ -2249,8 +2249,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2289,8 +2289,8 @@ data:
           "title": "Servers by active days",
           "id": 41,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "Servers by the number of different days (UTC) with a call in the selected time range.",
           "gridPos": {
@@ -2303,8 +2303,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2343,8 +2343,8 @@ data:
           "title": "Most active servers",
           "id": 42,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "Discord server IDs: the app does not know their names.",
           "gridPos": {
@@ -2357,8 +2357,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2393,8 +2393,8 @@ data:
           "title": "Pomodoro length in calls",
           "id": 43,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "The call's pomodoro duration, over the calls still kept (about a day).",
           "gridPos": {
@@ -2407,13 +2407,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT CAST(JSON_EXTRACT(durations, '$.pomodoro') AS UNSIGNED) AS \"pomodoro (min)\", COUNT(id) AS calls FROM activity_rooms GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+              "rawSql": "SELECT (durations->>'pomodoro')::numeric::int AS \"pomodoro (min)\", COUNT(id) AS calls FROM activity_rooms GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
             }
           ],
           "fieldConfig": {
@@ -2443,8 +2443,8 @@ data:
           "title": "Click rate by element",
           "id": 45,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "description": "Times each part of the interface was opened, per opening of the app (app_open), over the time range. Counts only: nothing says who clicked. Recorded from pomopensource v1.17.0.",
           "gridPos": {
@@ -2457,13 +2457,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT element, SUM(CASE WHEN context = 'activity' THEN clicks ELSE 0 END) / NULLIF((SELECT SUM(clicks) FROM click_counts WHERE element = 'app_open' AND context = 'activity' AND $__timeFilter(day)), 0) AS \"Activity\", SUM(CASE WHEN context = 'website' THEN clicks ELSE 0 END) / NULLIF((SELECT SUM(clicks) FROM click_counts WHERE element = 'app_open' AND context = 'website' AND $__timeFilter(day)), 0) AS \"website\", SUM(clicks) AS clicks FROM click_counts WHERE $__timeFilter(day) AND element <> 'app_open' GROUP BY element ORDER BY clicks DESC"
+              "rawSql": "SELECT element, SUM(CASE WHEN context = 'activity' THEN clicks ELSE 0 END)::numeric / NULLIF((SELECT SUM(clicks) FROM click_counts WHERE element = 'app_open' AND context = 'activity' AND $__timeFilter(day::timestamp)), 0) AS \"Activity\", SUM(CASE WHEN context = 'website' THEN clicks ELSE 0 END)::numeric / NULLIF((SELECT SUM(clicks) FROM click_counts WHERE element = 'app_open' AND context = 'website' AND $__timeFilter(day::timestamp)), 0) AS \"website\", SUM(clicks) AS clicks FROM click_counts WHERE $__timeFilter(day::timestamp) AND element <> 'app_open' GROUP BY element ORDER BY clicks DESC"
             }
           ],
           "fieldConfig": {
@@ -2497,8 +2497,8 @@ data:
           "title": "Click rate per day",
           "id": 46,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -2510,13 +2510,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
               "rawQuery": true,
-              "rawSql": "SELECT $__timeGroupAlias(c.day, 1d), c.element AS metric, SUM(c.clicks) / MAX(o.opens) AS rate FROM click_counts c JOIN (SELECT day, SUM(clicks) AS opens FROM click_counts WHERE element = 'app_open' GROUP BY day) o ON o.day = c.day WHERE $__timeFilter(c.day) AND c.element <> 'app_open' GROUP BY 1, 2 ORDER BY 1"
+              "rawSql": "SELECT $__timeGroupAlias(c.day, 1d), c.element AS metric, SUM(c.clicks)::numeric / MAX(o.opens) AS rate FROM click_counts c JOIN (SELECT day, SUM(clicks) AS opens FROM click_counts WHERE element = 'app_open' GROUP BY day) o ON o.day = c.day WHERE $__timeFilter(c.day::timestamp) AND c.element <> 'app_open' GROUP BY 1, 2 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -2553,8 +2553,8 @@ data:
           "title": "App opens per day",
           "id": 47,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 8,
@@ -2566,13 +2566,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "time_series",
               "rawQuery": true,
-              "rawSql": "SELECT $__timeGroupAlias(day, 1d), context AS metric, SUM(clicks) AS opens FROM click_counts WHERE element = 'app_open' AND $__timeFilter(day) GROUP BY 1, 2 ORDER BY 1"
+              "rawSql": "SELECT $__timeGroupAlias(day, 1d), context AS metric, SUM(clicks) AS opens FROM click_counts WHERE element = 'app_open' AND $__timeFilter(day::timestamp) GROUP BY 1, 2 ORDER BY 1"
             }
           ],
           "fieldConfig": {
@@ -2613,8 +2613,8 @@ data:
           "title": "Accounts that opened the leaderboard",
           "id": 48,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -2626,8 +2626,8 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
@@ -2673,8 +2673,8 @@ data:
           "title": "Leaderboard reach",
           "id": 49,
           "datasource": {
-            "type": "mysql",
-            "uid": "pomopensource-mysql"
+            "type": "grafana-postgresql-datasource",
+            "uid": "pomopensource-postgres"
           },
           "gridPos": {
             "h": 4,
@@ -2686,13 +2686,13 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "mysql",
-                "uid": "pomopensource-mysql"
+                "type": "grafana-postgresql-datasource",
+                "uid": "pomopensource-postgres"
               },
               "editorMode": "code",
               "format": "table",
               "rawQuery": true,
-              "rawSql": "SELECT COUNT(DISTINCT CASE WHEN u.leaderboard_seen_at IS NOT NULL THEN u.id END) / NULLIF(COUNT(DISTINCT u.id), 0) AS share FROM users u JOIN focused_sessions f ON f.user_id = u.id WHERE u.discord_id IS NOT NULL AND f.guild_id IS NOT NULL AND f.started_at >= UTC_TIMESTAMP() - INTERVAL 7 DAY"
+              "rawSql": "SELECT COUNT(DISTINCT CASE WHEN u.leaderboard_seen_at IS NOT NULL THEN u.id END)::numeric / NULLIF(COUNT(DISTINCT u.id), 0) AS share FROM users u JOIN focused_sessions f ON f.user_id = u.id WHERE u.discord_id IS NOT NULL AND f.guild_id IS NOT NULL AND f.started_at >= (now() AT TIME ZONE 'UTC') - INTERVAL '7 days'"
             }
           ],
           "fieldConfig": {

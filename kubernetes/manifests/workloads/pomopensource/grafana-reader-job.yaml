@@ -1,10 +1,9 @@
-# Creates, or updates, the read-only MySQL account the pomopensource Grafana
-# dashboard reads with. It only sees the columns the dashboard needs: no
-# names, emails, passwords or notes. Privileges are revoked and granted
-# again on each run, so this list is the whole of them.
+# Lets the grafana account (grafana-role.yaml) read what the pomopensource
+# dashboard needs: no names, emails, passwords or notes. Privileges are
+# revoked and granted again on each run, so this list is the whole of them.
 #
 # Runs after every sync of the app. To rotate the password, re-seal both
-# pomopensource-grafana-reader (here) and the grafana-datasource-pomopensource
+# pomopensource-db-grafana (here) and the grafana-datasource-pomopensource
 # datasource (in monitoring) with the new one.
 apiVersion: batch/v1
 kind: Job
@@ -21,55 +20,45 @@ spec:
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
+        runAsUser: 26
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: grant
           # The image the database runs, for its client.
-          image: docker.io/bitnamilegacy/mysql:8.4.3-debian-12-r0
+          image: ghcr.io/cloudnative-pg/postgresql:17-standard-trixie
           env:
-            - name: MYSQL_PWD
+            - name: PGHOST
               valueFrom:
                 secretKeyRef:
-                  name: pomopensource-secrets
-                  key: mysql-root-password
-            # Letters and digits only: it is quoted into the SQL below.
-            - name: READER_PASSWORD
+                  name: pomopensource-db-app
+                  key: host
+            - name: PGDATABASE
               valueFrom:
                 secretKeyRef:
-                  name: pomopensource-grafana-reader
+                  name: pomopensource-db-app
+                  key: dbname
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: pomopensource-db-app
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pomopensource-db-app
                   key: password
           command: ["/bin/bash", "-euc"]
           args:
             - |
-              [[ "$READER_PASSWORD" =~ ^[A-Za-z0-9]{24,}$ ]] || { echo "password must be 24+ letters and digits"; exit 1; }
-              db() { mysql --host=pomopensource-mysql --user=root pomopensource "$@"; }
-              # Columns of activity_launches the app has created so far: it came
-              # with pomopensource v1.14.0, participants with v1.15.0. A grant
-              # on one still missing would fail the whole Job.
-              launch_columns=$(db -N -e "SELECT IFNULL(GROUP_CONCAT(column_name ORDER BY ordinal_position), '') FROM information_schema.columns WHERE table_schema = 'pomopensource' AND table_name = 'activity_launches' AND column_name IN ('id', 'kind', 'guild_id', 'channel_id', 'participants', 'created_at')")
-              launches_grant=""
-              if [ -n "$launch_columns" ]; then
-                launches_grant="GRANT SELECT (${launch_columns}) ON pomopensource.activity_launches TO 'grafana'@'%';"
-              fi
-              # Interface use (click_counts) and who opened a leaderboard came with
-              # pomopensource v1.17.0: granted once they exist.
-              click_grant=""
-              if [ -n "$(db -N -e "SELECT 1 FROM information_schema.tables WHERE table_schema = 'pomopensource' AND table_name = 'click_counts'")" ]; then
-                click_grant="GRANT SELECT (day, context, element, clicks) ON pomopensource.click_counts TO 'grafana'@'%';"
-              fi
-              user_columns=$(db -N -e "SELECT GROUP_CONCAT(column_name ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = 'pomopensource' AND table_name = 'users' AND column_name IN ('id', 'created_at', 'discord_id', 'leaderboard_seen_at')")
-              db <<SQL
-              CREATE USER IF NOT EXISTS 'grafana'@'%' IDENTIFIED BY '${READER_PASSWORD}';
-              ALTER USER 'grafana'@'%' IDENTIFIED BY '${READER_PASSWORD}' WITH MAX_USER_CONNECTIONS 5;
-              REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'grafana'@'%';
-              GRANT SELECT (${user_columns}) ON pomopensource.users TO 'grafana'@'%';
-              GRANT SELECT (id, user_id, project_id, started_at, ended_at, minute_focused, guild_id) ON pomopensource.focused_sessions TO 'grafana'@'%';
-              GRANT SELECT (id, status, ends_at_ms, durations) ON pomopensource.activity_rooms TO 'grafana'@'%';
-              ${launches_grant}
-              ${click_grant}
+              psql --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction <<SQL
+              REVOKE ALL ON ALL TABLES IN SCHEMA public FROM grafana;
+              GRANT SELECT (id, created_at, discord_id, leaderboard_seen_at) ON users TO grafana;
+              GRANT SELECT (id, user_id, project_id, started_at, ended_at, minute_focused, guild_id) ON focused_sessions TO grafana;
+              GRANT SELECT (id, status, ends_at_ms, durations) ON activity_rooms TO grafana;
+              GRANT SELECT (id, kind, guild_id, channel_id, participants, created_at) ON activity_launches TO grafana;
+              GRANT SELECT (day, context, element, clicks) ON click_counts TO grafana;
               SQL
-              echo "grafana can read: users (${user_columns}), focused_sessions, activity_rooms${launches_grant:+, activity_launches (${launch_columns})}${click_grant:+, click_counts} (dashboard columns only)"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

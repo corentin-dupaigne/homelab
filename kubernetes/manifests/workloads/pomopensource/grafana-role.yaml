@@ -1,0 +1,13 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: pomopensource-grafana
+  namespace: pomopensource
+spec:
+  cluster:
+    name: pomopensource-db
+  name: grafana
+  login: true
+  connectionLimit: 5
+  passwordSecret:
+    name: pomopensource-db-grafana
